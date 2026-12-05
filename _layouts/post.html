@@ -2,24 +2,16 @@
 layout: default
 ---
 
-<div class="post">
-  <h1 class="post-title">{{ page.title }}</h1>
-  <span class="post-date">{{ page.date | date_to_string }}</span>
-  {{ content }}
-</div>
-
-<div class="related">
-  <h2>Related Posts</h2>
-  <ul class="related-posts">
-    {% for post in site.related_posts limit:3 %}
-      <li>
-        <h3>
-          <a href="{{ post.url }}">
-            {{ post.title }}
-            <small>{{ post.date | date_to_string }}</small>
-          </a>
-        </h3>
-      </li>
-    {% endfor %}
-  </ul>
-</div>
+<article class="article">
+  <header class="article-header">
+    <a class="back-link" href="{{ '/writing/' | relative_url }}">← Writing archive</a>
+    <h1>{{ page.title | escape_once }}</h1>
+    <time class="eyebrow" datetime="{{ page.date | date_to_xmlschema }}">{{ page.date | date: '%B %-d, %Y' }}</time>
+    {% if page.source_url %}
+      <p class="source-note">Originally published in <a href="{{ page.source_url | escape }}">The Spinnaker Community Blog on Medium</a>.</p>
+    {% endif %}
+  </header>
+  <div class="prose">
+    {{ content }}
+  </div>
+</article>

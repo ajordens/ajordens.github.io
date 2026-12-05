@@ -1,0 +1,141 @@
+---
+title: "Scaling Spinnaker at Netflix — Custom Features and Packaging"
+layout: "post"
+date: "2016-11-15 05:28:26 +0000"
+permalink: "/2016/11/scaling-spinnaker-at-netflix-custom-features-and-packaging/"
+source_url: "https://blog.spinnaker.io/scaling-spinnaker-at-netflix-custom-features-and-packaging-e78536d38040"
+hidden: true
+---
+
+<p>Part 3 of <a href="https://medium.com/@ajordens">a series</a> on how we scale and operate <a href="http://www.spinnaker.io">Spinnaker</a> at Netflix.</p>
+
+<p>This post offers insight into our approach to delivering custom Netflix-specific features for our hundreds of internal users without the <strong>need to open source</strong>. It is lower level than previous posts and expects the reader to have experience as both a user and operator of Spinnaker.</p>
+
+<p>While we generally aim to open source the majority of Spinnaker, there are particular features or integrations that only make sense within the confines of Netflix. Many of these have dependencies on internal systems that are not yet open source, or have no plans to open source.</p>
+
+<p>It’s worth noting that we <strong>do not fork</strong> Spinnaker.</p>
+
+<p>What we run internally is <em>bit-for-bit</em>* the same as the open source release … but with additional configuration and code layered on top.</p>
+
+<p>At this point, you are most likely to have success extending Spinnaker if you have familiarity building Spring apps on the JVM.</p>
+
+<p>You will also need Jenkins (<em>or an equivalent</em>) to build and package your extension.</p>
+
+<p>* <em>We run the same open source Spinnaker service jars but not the open source Debian packages (we produce our own!)</em>.</p>
+
+<h2>Motivation</h2>
+
+<h3>Why do I care about extending Spinnaker</h3>
+
+<p>While we aim to have a functional out-of-the-box Spinnaker, it’s likely that most enterprise users would appreciate tighter integrations with existing systems.</p>
+
+<h3>Why do I care about running services independently</h3>
+
+<p>As mentioned in <a href="{{ '/2016/09/scaling-spinnaker-at-netflix-part-1/' | relative_url }}">previous posts</a>, we run each Spinnaker service as an independent autoscaling group (ASG) fronted by an elastic load balancer (ELB).</p>
+
+<p>This benefits us in multiple ways:</p>
+
+<ul><li>Ability to iterate at the cadence of each service (<em>our team deploys Spinnaker ~10 times per day</em>)</li><li>Finer grained scaling controls (<em>each ASG is sized according to the throughput needs of that particular service</em>)</li></ul>
+
+<h2>Custom Packaging</h2>
+
+<p>Every open source Spinnaker service (<em>gate, orca, clouddriver, front50, igor, echo, etc.</em>) has a parallel repository in our internal Bitbucket Server (<em>aka Stash</em>).</p>
+
+<pre><code>gate -&gt; gate-nflx
+orca -&gt; orca-nflx
+igor -&gt; igor-nflx
+echo -&gt; echo-nflx
+clouddriver -&gt; clouddriver-nflx
+front50 -&gt; front50-nflx</code></pre>
+
+<p>Every internal (-nflx) repository contains a gradle build that produces a deployable Debian artifact for that service.</p>
+
+<h3>A Simple Example</h3>
+
+<p>The gate-extensionrepo below adds a new API endpoint to gate<em>.</em></p>
+
+<p><a href="https://github.com/ajordens/gate-extension">ajordens/gate-extension</a></p>
+
+<pre><code>$ ./gradlew bootRun
+$ curl http://localhost:8084/ping</code></pre>
+
+<h3>The Basics</h3>
+
+<p>build.gradle contains an explicit gateVersionreferencing a <a href="https://github.com/spinnaker/gate/releases">publicly released</a> version of gate.</p>
+
+<p>This gateVersion is manually updated whenever a new release is created on Github.</p>
+
+<p>Every commit to this extension repo results in a Jenkins job running that builds a Debian artifact and subsequently publishes it to our internal Artifactory.</p>
+
+<p>At this point our standard Bake + Deploy pipeline fires.</p>
+
+<p>gate-extension/**contains the extension code itself, namely <a href="https://github.com/ajordens/gate-extension/blob/master/gate-extension/src/main/groovy/com/netflix/spinnaker/config/ExtensionConfig.groovy">configuration</a> and <a href="https://github.com/ajordens/gate-extension/blob/master/gate-extension/src/main/groovy/com/netflix/spinnaker/internal/controllers/PingController.groovy">controller</a> classes.</p>
+
+<p>gate-package/gate-package.gradlecontains a <strong>runtime</strong> dependency on gate-weband a <strong>compile time </strong>dependency on gate-extension. This artifact also includes configuration (root/apps/gate/config/gate.yml) and any other startup (<em>init.d or service</em>) scripts we need on a running instance.</p>
+
+<p>The YAML file within gate-package is our single source of configuration. We <strong>do not</strong> use the open source configuration from eithergate-web/config/gate.yml or the spinnaker/spinnaker repository.</p>
+
+<h2>What about the UI?</h2>
+
+<p>Deck does not (<em>yet!</em>) support extensions that are not present in the open source repository.</p>
+
+<p>If you look closely at deck, you will find a set of Netflix-specific components and services that are only enabled via a feature flag.</p>
+
+<p>We use a boot time initialization script to copy a Netflix-specific settings.js to the standard htdocs directory.</p>
+
+<pre><code>#!/bin/bash</code></pre>
+
+<pre><code>set -x
+set -e</code></pre>
+
+<pre><code>test -f /etc/profile.d/netflix_environment.sh &amp;&amp; source /etc/profile.d/netflix_environment.sh</code></pre>
+
+<pre><code>SETTINGS_DIR=${NETFLIX_STACK:-’main’}
+SETTINGS_SOURCE=/apps/deck/settings/${SETTINGS_DIR}/scripts/settings.js
+SETTINGS_DEST=/apps/apache/htdocs</code></pre>
+
+<pre><code>mkdir -p $SETTINGS_DEST</code></pre>
+
+<pre><code>test -f $SETTINGS_SOURCE &amp;&amp; cat $SETTINGS_SOURCE | sed -e s/{NETFLIX_ACCOUNT}/${NETFLIX_ACCOUNT}/ &gt; $SETTINGS_DEST/settings.js</code></pre>
+
+<p>As with any service, this script lives in the deck-nflx repository.</p>
+
+<p>In addition to the custom settings.jswe have a few Apache rewrite rules that make it a little easier to search and jump to specific applications.</p>
+
+<pre><code>❯ cat ./root/apps/apache/conf/vhosts/01-deck.conf
+LoadModule deflate_module modules/mod_deflate.so
+LoadModule rewrite_module modules/mod_rewrite.so
+&lt;IfModule mod_deflate.c&gt;
+ SetOutputFilter DEFLATE
+&lt;/IfModule&gt;
+&lt;IfModule mod_rewrite.c&gt;
+ RewriteEngine on
+ RewriteCond %{QUERY_STRING} ^([^=]+)$
+ RewriteRule ^/$ /#/infrastructure?q=%1&amp;route=true [R,L,NE,QSD]
+ RewriteRule ^/([a-zA-Z0–9_]+)$ /#/applications/$1/clusters [R=301,NE]
+ RewriteRule ^/([a-zA-Z0–9_]+)/([a-zA-Z0–9_]+)$ /#/applications/$1/$2 [R=301,NE]
+&lt;/IfModule&gt;</code></pre>
+
+<p>In combination with our internal link expander, Spinnaker can be accessed using the following URLs:</p>
+
+<p><em>go/spinnaker/front50</em> : Jump to the front50 application</p>
+
+<p>go/spinnaker?i-xxxxxxxxx : Search for i-xxxxxxxxxand jump to the first search result if only one. Any valid search expression can be used!</p>
+
+<h2>Custom Features</h2>
+
+<p>Below are a select few of the extensions we’ve built on top of Spinnaker.</p>
+
+<p>Most of these have dependencies on other internal Netflix services that are not open source.</p>
+
+<p>Some (<em>publish logs to elasticsearch</em>) are best practices within our team.</p>
+
+<h3>Examples</h3>
+
+<ul><li><strong>All Services</strong> : Publish logs to Elasticsearch + Publish metrics to Atlas + Register in Eureka</li><li><strong>Gate</strong> : PagerDuty validation + AWS Elastic IPs + Default Auth Roles</li><li><strong>Front50</strong> : Application owner validation</li><li><strong>Orca</strong> : Periodic task/pipeline cleanup + Canaries</li><li><strong>Clouddriver<em> </em></strong>: Application-specific IAM Role creation</li></ul>
+
+<h2>That’s it for now!</h2>
+
+<p>If you’d like to know more about Spinnaker:</p>
+
+<ul><li>Join us on <a href="http://join.spinnaker.io">Slack</a></li><li>Follow us on <a href="http://twitter.com/spinnakerio">Twitter</a></li><li>Visit our <a href="http://spinnaker.io">project page</a></li><li>Browse our <a href="http://github.com/spinnaker">code</a></li></ul>

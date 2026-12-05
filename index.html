@@ -3,35 +3,61 @@ layout: default
 title: Home
 ---
 
-<div class="posts">
+{% if paginator.page > 1 %}
+<header class="page-heading">
+  <p class="eyebrow">From the original blog</p>
+  <h1>Archive page {{ paginator.page }}</h1>
+  <p class="intro"><a href="{{ '/writing/' | relative_url }}">Browse the full writing archive</a></p>
+</header>
+<ul class="writing-list home-writing">
   {% for post in paginator.posts %}
-  <div class="post">
-    <h1 class="post-title">
-      <a href="{{ post.url }}">
-        {{ post.title }}
-      </a>
-    </h1>
-
-    <span class="post-date">{{ post.date | date_to_string }}</span>
-
-    {{ post.content }}
-  </div>
+    <li class="writing-row">
+      <time class="eyebrow" datetime="{{ post.date | date_to_xmlschema }}">{{ post.date | date: '%Y' }}</time>
+      <a href="{{ post.url | relative_url }}">{{ post.title | escape_once }}</a>
+    </li>
   {% endfor %}
-</div>
+</ul>
+{% else %}
+<section class="hero" aria-labelledby="intro">
+  <div class="hero-copy">
+    <p class="eyebrow">Personal site &amp; writing archive</p>
+    <h1 id="intro">Adam Jordens<span>.</span></h1>
+    <p class="intro">I’m a software engineer. I write about building and operating software, continuous delivery, and how teams work.</p>
+    <ul class="hero-links">
+      <li><a class="button" href="{{ '/writing/' | relative_url }}">Browse the archive <span aria-hidden="true">→</span></a></li>
+      <li><a href="{{ site.author.github }}">GitHub</a></li>
+      <li><a href="{{ site.author.linkedin }}">LinkedIn</a></li>
+    </ul>
+  </div>
+  <div class="hero-art" aria-hidden="true">
+    <svg viewBox="0 0 240 240" fill="none" focusable="false">
+      <path d="M0 48h240M0 96h240M0 144h240M0 192h240M48 0v240M96 0v240M144 0v240M192 0v240" stroke="currentColor" opacity=".2"/>
+      <path d="M48 96h96v96H48z" stroke="currentColor"/>
+      <path d="M72 72h96v96H72z" fill="var(--motif-paper)" stroke="currentColor"/>
+      <path d="M96 48h96v96H96z" fill="currentColor"/>
+      <circle cx="192" cy="192" r="4" fill="currentColor"/>
+    </svg>
+  </div>
+</section>
 
-<div class="pagination">
-  {% if paginator.next_page %}
-    <a class="pagination-item older" href="{{ site.baseurl }}page{{paginator.next_page}}">Older</a>
-  {% else %}
-    <span class="pagination-item older">Older</span>
-  {% endif %}
-  {% if paginator.previous_page %}
-    {% if paginator.page == 2 %}
-      <a class="pagination-item newer" href="{{ site.baseurl }}">Newer</a>
-    {% else %}
-      <a class="pagination-item newer" href="{{ site.baseurl }}page{{paginator.previous_page}}">Newer</a>
-    {% endif %}
-  {% else %}
-    <span class="pagination-item newer">Newer</span>
-  {% endif %}
-</div>
+<section class="home-writing" aria-labelledby="selected-writing">
+  <header class="section-heading">
+    <h2 id="selected-writing">Selected writing</h2>
+    <a href="{{ '/writing/' | relative_url }}">All posts <span aria-hidden="true">→</span></a>
+  </header>
+  <ol class="writing-list">
+    {% for selection in site.data.selected_writing %}
+      {% assign post = site.posts | where: 'url', selection.url | first %}
+      {% if post %}
+        <li class="writing-row">
+          <time class="eyebrow" datetime="{{ post.date | date_to_xmlschema }}">{{ post.date | date: '%Y' }}</time>
+          <div>
+            <h3><a href="{{ post.url | relative_url }}">{{ post.title | escape_once }}</a></h3>
+            <p>{{ selection.summary | escape }}</p>
+          </div>
+        </li>
+      {% endif %}
+    {% endfor %}
+  </ol>
+</section>
+{% endif %}

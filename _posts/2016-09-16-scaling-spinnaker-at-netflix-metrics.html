@@ -1,0 +1,132 @@
+---
+title: "Scaling Spinnaker at Netflix — Metrics and more!"
+layout: "post"
+date: "2016-09-16 16:21:03 +0000"
+permalink: "/2016/09/scaling-spinnaker-at-netflix-metrics/"
+source_url: "https://blog.spinnaker.io/scaling-spinnaker-at-netflix-metrics-and-more-dbc4910b74e3"
+hidden: true
+---
+
+<p>Part 2<em> </em>of <a href="{{ '/2016/09/scaling-spinnaker-at-netflix-part-1/' | relative_url }}">a series</a> on how we scale and operate <a href="http://www.spinnaker.io">Spinnaker</a> at Netflix.</p>
+
+<p>This post outlines our approach to using metrics, dashboards and alerts to operationally support Spinnaker.</p>
+
+<h2>Netflix-specific Tooling</h2>
+
+<p>Although Spinnaker is an open-source project, there are a handful of Netflix-specific tools that support our efforts.</p>
+
+<p><a href="https://github.com/Netflix/atlas"><strong><em>Atlas</em></strong></a> : The telemetry system used to manage, alert on and dashboard dimensional time series data (<em>aka metrics</em>). Portions of Atlas are <a href="https://github.com/Netflix/atlas">open source</a>.</p>
+
+<p><strong><em>Chronos</em></strong><em> </em>: An event tracking service that provides an answer to questions like “<em>What happened in the last hour?</em>” or “<em>What happened between time A and B</em>”.</p>
+
+<figure><img alt="The Chronos activity log lists events filtered to orca-main" decoding="async" height="449" loading="lazy" src="{{ '/public/images/medium/scaling-spinnaker-at-netflix-metrics/chronos-activity.png' | relative_url }}" width="1024"/><figcaption>Chronos — All activity affecting <strong><em>orca-main</em></strong> over the past week</figcaption></figure>
+
+<p><a href="https://github.com/Netflix/spectator"><strong><em>Spectator</em></strong></a> : A simple <a href="https://github.com/Netflix/spectator">open source</a> library for instrumenting code to record dimensional time series data.</p>
+
+<p><strong><em>Big Data Platform</em></strong> : A reliable data analytics platform shared across all of Netflix. More details can be found <a href="http://techblog.netflix.com/2014/10/using-presto-in-our-big-data-platform.html">here</a>, <a href="http://techblog.netflix.com/2016/02/evolution-of-netflix-data-pipeline.html">here</a> and <a href="http://www.slideshare.net/mdaxini/netflix-keystone-streaming-data-pipeline-scale-in-the-clouddbtb2016-62076009">here</a>.</p>
+
+<h2>Metrics vs Alerts</h2>
+
+<p>Alerts tell you something is wrong and require that an action be taken.</p>
+
+<p>Dashboards provide visibility and context into what might be wrong.</p>
+
+<p>It’s worth noting that only critical alerts will result in a Spinnaker engineer being paged.</p>
+
+<p>Lower priority alerts will email and/or auto-remediate themselves (<em>ie. terminate the offending instance and re-launch</em>). The latter is a capability of <em>atlas</em>.</p>
+
+<h2>The Anatomy of a Metric</h2>
+
+<p>A <em>spectator</em> metric consists of a <strong><em>name </em></strong>and one or more <strong><em>key/value tags</em></strong>. These tags can be used to group and/or narrow down graphs on a dashboard.</p>
+
+<p>There are two types of metrics commonly used in Spinnaker:</p>
+
+<p><strong><em>Timer </em></strong>: A timer measures both the rate that a particular piece of code is called and its duration.</p>
+
+<p>Ex)<em> How many times has this controller method been invoked and what is the average duration.</em></p>
+
+<p><strong><em>Gauge</em></strong> : A gauge is an instantaneous measurement of a value.</p>
+
+<p>Ex)<em> How many hystrix circuits are currently flipped.</em></p>
+
+<h3>Creating a Metric</h3>
+
+<pre><code>Id id = registry.createId(metricName)
+   .withTag(“controller”, controller)
+   .withTag(“method”, handlerMethod.getMethod().getName())
+   .withTag(“status”, status.toString().charAt(0) + “xx”)
+   .withTag(“statusCode”, status.toString());</code></pre>
+
+<pre><code>registry.timer(id).record(
+   getNanoTime() — ((Long) request.getAttribute(TIMER_ATTRIBUTE)),
+   TimeUnit.NANOSECONDS
+);</code></pre>
+
+<h2>Flow of Metrics and Events</h2>
+
+<figure><img alt="Spinnaker metrics flow to Atlas and the dashboard; events flow through Echo and Events Bridge to Chronos" decoding="async" height="709" loading="lazy" src="{{ '/public/images/medium/scaling-spinnaker-at-netflix-metrics/metrics-and-events.png' | relative_url }}" width="1024"/></figure>
+
+<h3>Key Points</h3>
+
+<p>All Spinnaker services emit metrics to Atlas that are assembled into either dashboards or alerts (<em>or a combination of both</em>).</p>
+
+<p><em>Orca</em> publishes pipeline and orchestration events to <em>echo </em>where they are immediately forwarded to the <em>events bridge </em>(<em>Netflix-only</em>). This <em>events bridge</em> is responsible for transforming the Spinnaker <a href="http://www.spinnaker.io/docs/notifications-and-events-guide#section-event-types">event data structure</a> into what is expected by <em>chronos</em>.</p>
+
+<p><em>Chronos</em> is used by SREs and developers alike to determine what environment changes occurred between two given points in time.</p>
+
+<p>It’s worth noting that the <em>echo</em> to <em>events bridge</em> forwarding is generic and natively supported by <em>echo</em>.</p>
+
+<pre><code>rest:
+ enabled: true
+ endpoints:
+   -
+   wrap: false
+   url: https://spinnaker-events-bridge</code></pre>
+
+<h2>Important Dashboards</h2>
+
+<p>We aim to have a consistent set of graphed metrics across all Spinnaker services.</p>
+
+<p>Dashboards for each Spinnaker service look remarkably similar as a result.</p>
+
+<p>General metrics we’ve found to be of value (<em>every service emits these metrics automatically</em>):</p>
+
+<ul><li>API invocations (per endpoint)</li><li>API latency (per endpoint)</li><li>5xx responses</li><li><a href="https://github.com/Netflix/Hystrix">Hystrix</a> fallback activity</li><li>Health check (<em>is the service passing it’s health check</em>)</li></ul>
+
+<p>We have paged alerts on API latency and Hystrix fallback activity.</p>
+
+<figure><img alt="Stacked time series showing per-endpoint request latency" decoding="async" height="201" loading="lazy" src="{{ '/public/images/medium/scaling-spinnaker-at-netflix-metrics/request-latency.png' | relative_url }}" width="1024"/></figure>
+
+<figure><img alt="Stacked time series showing request volume by endpoint" decoding="async" height="201" loading="lazy" src="{{ '/public/images/medium/scaling-spinnaker-at-netflix-metrics/request-volume.png' | relative_url }}" width="1024"/></figure>
+
+<h2>Diagnosing via Metrics</h2>
+
+<p>We had a recent issue where an instance of <em>orca</em> would periodically fail its health check.</p>
+
+<p>That’s strange.</p>
+
+<p>Let’s look at the historical load average for this particular instance.</p>
+
+<figure><img alt="Several request paths show sharp latency spikes followed by a return to baseline" decoding="async" height="232" loading="lazy" src="{{ '/public/images/medium/scaling-spinnaker-at-netflix-metrics/max-request-latency.png' | relative_url }}" width="1024"/></figure>
+
+<p>I wonder what was running on that instance?</p>
+
+<figure><img alt="A prominent spike in upstream HTTP responses appears during the incident" decoding="async" height="273" loading="lazy" src="{{ '/public/images/medium/scaling-spinnaker-at-netflix-metrics/upstream-http-status.png' | relative_url }}" width="1024"/></figure>
+
+<p>That’s weird. We opted to take the instance out of service (<em>Sep14 3am</em>) and monitor further.</p>
+
+<p>For what it’s worth, removing an <em>orca</em> instance from service only prevents new work from launching. All existing pipelines will run to completion.</p>
+
+<p>We were able to deduce from the above graph that there was a significant increase in a particular operation running on the affected instance.</p>
+
+<p>The fact that the issue persisted after the instance was removed from service (<em>the small spikes after Sep14 3am</em>) confirmed our suspicion.</p>
+
+<p>As a result of these graphs, we were able to identify and adjust the polling cycles for a number of operations. In many cases, these operations were polling every second for many hours and introducing a noticeable amount of overhead on the overall system.</p>
+
+<p>Although this particular issue has not been fully remediated (<em>turns out polling intervals were only part of the problem</em>), we’ll continue to use metrics as the mechanism by which we gauge our success.</p>
+
+<h2>That’s it for now!</h2>
+
+<p>If you’d like to know more about Spinnaker:</p>
+
+<ul><li>Join us on <a href="http://join.spinnaker.io">Slack</a></li><li>Follow us on <a href="http://twitter.com/spinnakerio">Twitter</a></li><li>Visit our <a href="http://spinnaker.io">project page</a></li><li>Browse our <a href="http://github.com/spinnaker">code</a></li></ul>

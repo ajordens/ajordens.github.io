@@ -1,21 +1,32 @@
-# Dependencies
-markdown:         redcarpet
-highlighter:      pygments
+title: Adam Jordens
+tagline: Software engineering and other notes
+description: Personal site and writing archive of Adam Jordens, with notes on software, teams, and continuous delivery.
+url: https://www.jordens.org
+baseurl: ""
+timezone: UTC
 
-# Permalinks
-permalink:        pretty
+markdown: kramdown
+highlighter: rouge
+permalink: pretty
 
-# Setup
-title:            Adam Jordens
-tagline:          'Just a little square in a sea of blogs'
-description:      "Canadian @Netflix'er. I've had a few failed startup projects over the years but keep coming back for more."
-url:              http://littlesquare.com
-baseurl:          /
+# Preserve the numbered pages from the old homepage.
+plugins:
+  - jekyll-paginate
+paginate: 3
+paginate_path: /page:num/
+
+# Keep IDs stable for subscribers to the original Atom feed.
+feed_id: http://littlesquare.com
 
 author:
-  name:           'Adam Jordens'
-  url:            https://twitter.com/ajordens
-  linkedin:       https://www.linkedin.com/in/adamjordens
-  github:         https://github.com/ajordens
+  name: Adam Jordens
+  github: https://github.com/ajordens
+  linkedin: https://www.linkedin.com/in/adamjordens
+  medium: https://medium.com/@ajordens
 
-paginate:         3
+exclude:
+  - Gemfile
+  - Gemfile.lock
+  - README.md
+  - LICENSE.md
+  - vendor/

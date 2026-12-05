@@ -1,6 +1,10 @@
 # Ignore docs files
 _gh_pages
 _site
+.jekyll-cache/
+.jekyll-metadata
+.bundle/
+vendor/bundle/
 .ruby-version
 
 # Numerous always-ignore extensions
