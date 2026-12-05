@@ -1,0 +1,82 @@
+---
+title: "Waze and Multi-Cloud Continuous Delivery"
+layout: "post"
+date: "2017-02-22 16:02:00 +0000"
+permalink: "/2017/02/waze-and-multi-cloud-continuous-delivery/"
+source_url: "https://blog.spinnaker.io/waze-and-multi-cloud-continuous-delivery-6b57c7502aa5"
+hidden: true
+---
+
+<p>The folks over at Google recently published an <a href="http://www.googblogs.com/guest-post-multi-cloud-continuous-delivery-using-spinnaker-at-waze/">official blog post</a> talking about how Waze (<em>acquired by Google in 2013</em>) has been using Spinnaker to deploy <strong>simultaneously</strong> on both Google Cloud Platform (<em>GCP</em>) and Amazon Web Services (<em>AWS</em>).</p>
+
+<p>They have been doing it for awhile too! (<em>at least a year according to the post</em>)</p>
+
+<p><a href="http://www.googblogs.com/guest-post-multi-cloud-continuous-delivery-using-spinnaker-at-waze/">Guest post: Multi-Cloud continuous delivery using Spinnaker at Waze</a></p>
+
+<h2>Background</h2>
+
+<p>Google has been an active member of the Spinnaker community for over two years with many significant contributions including full support for GCP and Kubernetes (<em>App Engine is also in-progress</em>).</p>
+
+<p>They have taken an active role in making sure that Spinnaker can be easily installed/upgraded (<em>see the </em><a href="http://www.github.com/spinnaker/spinnaker"><em>spinnaker/spinnaker</em></a><em> repo</em>) and supports the authentication/authorization requirements of an enterprise (<em>see the fiat </em><a href="http://www.github.com/spinnaker/fiat"><em>repo</em></a><em> and </em><a href="http://www.spinnaker.io/v1.0/docs/fiat-setup"><em>getting started guide</em></a>) user.</p>
+
+<p>More importantly Google helped flesh out and validate Spinnaker’s multi-cloud provider model. This made it easier when it came time to add support for <a href="http://techblog.netflix.com/2016/07/distributed-resource-scheduling-with.html">Titus</a>, Netflix’s in-house container execution platform that coincidentally runs on top of EC2.</p>
+
+<h2>Why Spinnaker?</h2>
+
+<p>Spinnaker was built with an eye towards the best practices for cloud deployment that had been established at Netflix over the past 6 or 7 years.</p>
+
+<p>Teams adopting Spinnaker no longer need to be experts in the underlying cloud platform in order to reliably deploy an application. Instead they are able to focus more on their actual problem domain and less on the intricacies of a rollout.</p>
+
+<p>The benefit to Waze is simple … engineering teams can use a consistent conceptual model to deploy across GCP and AWS without needing to understanding the specifics of either <strong>AND</strong> without continually involving a dedicated operations team.</p>
+
+<p>They can build on top of best practices defined by Netflix and Google with very little effort.</p>
+
+<p>If things go sideways, a rollback is just a click away.</p>
+
+<p>Common deployment patterns are exposed via the Spinnaker UI (<em>blue/green, deployment time windows, scale up after manual approval, etc.</em>). Edge cases are achievable but may require a one-off Jenkins job with direct access to the underlying cloud api.</p>
+
+<p>That said, the edge case of today could easily become the best practice of tomorrow and Spinnaker will continue to adapt and remain relevant.</p>
+
+<h2>Application-centric Control Plane</h2>
+
+<p>Spinnaker provides a consolidated view of all application resources from virtual machines and containers to load balancers and security groups.</p>
+
+<p>These application-focused views use opinionated naming conventions to tie resources together.</p>
+
+<figure><img alt="The Spinnaker cluster view lists server groups in Google Cloud and AWS side by side" decoding="async" height="605" loading="lazy" src="{{ '/public/images/medium/waze-and-multi-cloud-continuous-delivery/spinnaker-clusters.png' | relative_url }}" width="640"/><figcaption>Spinnaker cluster view showing resources from both GCP and AWS</figcaption></figure>
+
+<p>Application owners are able to modify (<em>or create</em>) any resource inline (<em>ie. change ingress on a load balancer or create a new security group</em>) regardless of the backing cloud provider.</p>
+
+<p>It’s worth noting that <strong><em>any</em></strong> operation performed in the UI can be accomplished via the Spinnaker API. Approximately 30-40% of all requests to Spinnaker (<em>at Netflix</em>) originate from an external client of this API.</p>
+
+<h2>Pipeline Execution</h2>
+
+<p>Continuous Delivery in Spinnaker is accomplished by way of pipelines composed of fundamental building blocks (<em>bake an image, deploy image, scale up, scale down, destroy server group, sleep, manual approval, etc.</em>).</p>
+
+<p>Teams are free to wire together these building blocks in a way that is optimal for their particular application. Spinnaker <strong>does not dictate</strong> a one size fits all pipeline.</p>
+
+<p>Application owners can define one or more pipelines that are responsible for going from code artifact (<em>ie. a debian package</em>) to deployed resource (<em>ie. a virtual machine or container living in a region or zone</em>).</p>
+
+<p>These pipelines can be automatically triggered by a build job, cron activity or the completion of another pipeline.</p>
+
+<p>It is common for teams to have multiple pipelines responsible for moving code artifacts between environments … build -&gt; test, test -&gt; staging and staging -&gt; production.</p>
+
+<p>The first two pipelines might trigger automatically and without human intervention, whereas the final production push might require approval from a member of the responsible team.</p>
+
+<p>If you’re looking for a way to manage pipelines outside of the Spinnaker UI, the fine folks at Gogo have open-sourced <a href="https://github.com/gogoair/foremast">Foremast</a>.</p>
+
+<p><a href="https://github.com/gogoair/foremast">GitHub - gogoair/foremast: Spinnaker pipeline and infrastructure configuration and templating tool - Pipelines as Code.</a></p>
+
+<p>Over the coming months, Netflix will be providing a built-in solution for managing and re-using pipeline templates across applications. Stay tuned!</p>
+
+<h2>Conclusion</h2>
+
+<p>We’re happy that both Google and Waze have found success with Spinnaker and were able to publicly share their story.</p>
+
+<p>I would encourage you to follow the <a href="https://medium.com/continuous-delivery-scale">Continuous Delivery @ Scale</a> publication if you found this post at all interesting and relevant.</p>
+
+<p>I’m more than happy to hear feedback and field follow-up questions on <a href="http://www.twitter.com/ajordens">Twitter</a> or <a href="http://join.spinnaker.io">Slack</a>.</p>
+
+<p>If you’d like to know more about Spinnaker:</p>
+
+<ul><li>Join us on <a href="http://join.spinnaker.io">Slack</a></li><li>Follow us on <a href="http://twitter.com/spinnakerio">Twitter</a></li><li>Visit our <a href="http://spinnaker.io">project page</a></li><li>Browse our <a href="http://github.com/spinnaker">code</a></li></ul>

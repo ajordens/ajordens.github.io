@@ -1,0 +1,132 @@
+---
+title: "Cloud Agnostic Tagging with Spinnaker"
+layout: "post"
+date: "2017-03-23 16:07:02 +0000"
+permalink: "/2017/03/cloud-agnostic-tagging-with-spinnaker/"
+source_url: "https://blog.spinnaker.io/cloud-agnostic-tagging-with-spinnaker-2dd607ce54d4"
+hidden: true
+---
+
+<p>A fairly common ask of Spinnaker over the last couple of years has boiled down to having an ability to attach arbitrary tags to <em>any </em>cloud resource.</p>
+
+<p>Of course these tags must also be searchable:</p>
+
+<ul><li>Fetch all tags on a given resource (<em>ie. give me all tags for </em>servergroup-v001)</li><li>Fetch all resources with a given tag (<em>ie. find me all resources that have tag</em> application_tier: critical)</li></ul>
+
+<p>This post offers a detailed look into how we built this in Spinnaker, why we built it vs. just using native cloud provider tags and what it might lead to in the future.</p>
+
+<p>If you have not already, please familiarize yourself with <a href="http://www.spinnaker.io">Spinnaker</a> <a href="{{ '/2016/09/scaling-spinnaker-at-netflix-part-1/' | relative_url }}">basics</a>.</p>
+
+<h2>What is a “Cloud Resource”</h2>
+
+<p>A cloud resource is <strong><em>any</em></strong> component of a cloud provider that is either managed or used by Spinnaker, including but not limited to:</p>
+
+<ul><li>Server Groups — <em>autoscaling groups, etc.</em></li><li>Load Balancers — <em>elastic load balancers, application load balancers, etc.</em></li><li>Images — <em>amazon machine images, docker containers, etc.</em></li><li>Security Groups</li><li>IAM Roles</li></ul>
+
+<p>Cloud Resources also include core Spinnaker concepts such as <em>Clusters</em> and <em>Applications</em> that are derived by naming convention and not physically represented within a cloud provider like Amazon Web Services (AWS) or Google Cloud Platform (GCP).</p>
+
+<h2>Why aren’t AWS* tags sufficient?</h2>
+
+<p>The biggest issues with the native tagging capabilities provided by AWS are twofold:</p>
+
+<ul><li>Not all resources support tagging (<em>notably IAM Roles do not</em>). Those that do only allow 50 tags, a relatively recent and modest increase from 10. The official <a href="http://docs.aws.amazon.com/autoscaling/latest/userguide/autoscaling-tagging.html">documentation</a> for Autoscaling Groups still references a limit of 10 despite the AWS Console allowing for more.</li><li>Can store at most 255 characters in a tag value.</li></ul>
+
+<p>In the past we have observed situations where resources are returned from AWS APIs without tags … despite them existing. This led to workarounds that included more aggressive/complicated caching of resource tags in <a href="https://github.com/Netflix/edda">Edda</a> (<em>if we see an empty tag response come back, do not use</em>).</p>
+
+<p>We would also like to tag Spinnaker concepts like Clusters that are <em>not</em> themselves represented by a native cloud provider.</p>
+
+<p><strong>*</strong> Feel free to substitute AWS with your favorite cloud provider.</p>
+
+<h2>Potential Use Cases</h2>
+
+<p>The following are a few use cases we feel are solvable by tagging:</p>
+
+<ul><li>Provenance metadata on server groups indicating what pipeline or orchestration was responsible for creation (<em>already implemented</em> — <em>see below</em>).</li><li>Alerts and notices on clusters, server groups, load balancers and security groups (<em>already implemented</em> — <em>see below</em>).</li><li>Identifying clusters that can be immediately terminated when facing a capacity shortage.</li><li>Identifying server groups that are pending Janitor Monkey cleanup.</li><li>Associating ownership metadata with clusters. This sort of information is particularly useful for capacity planning and billing organizations. If a centralized team at Netflix manages Elasticsearch on behalf of a product team, it is important that the physical resources consumed come out of the product team’s allocation.</li><li>Associating IAM Roles with the applications and groups that can launch with them (<em>implemented as a Netflix-specific extension</em>).</li><li>Linking Elastic IPs with the clusters that can use them (<em>we have an existing system that utilizes DynamoDB for this … plus an on-instance boot script that handles the actual association of an elastic ip using AWS APIs</em>).</li></ul>
+
+<h2>Introducing Entity Tags</h2>
+
+<p>This ability to associate and query arbitrary metadata is supported in Spinnaker by an <em>optional</em> feature we have been calling <strong>Entity Tags</strong>.</p>
+
+<p>Entity Tags allows you to store an <em>unlimited</em> number of tags of practically <em>unlimited</em> size on any resource, whether it is native to the underlying cloud provider or not.</p>
+
+<p>Netflix has been running in production for a couple of months with ~100k+ individual tags against ~40–50k resources (<em>mostly server groups right now</em>).</p>
+
+<p>Getting started documentation can be found over on <a href="http://www.spinnaker.io/docs/general-purpose-tags">spinnaker.io</a>.</p>
+
+<p><strong>TL;DR</strong> — We store tags in Front50 (<em>backed by S3/GCS … a single document for each resource containing all tags</em>) and index via Elasticsearch. Front50 provides durability and Elasticsearch provides query flexibility.</p>
+
+<p>It is our goal for Elasticsearch and Front50 (<em>backed by S3/GCS</em>) to scale well enough that restrictions are not necessary.</p>
+
+<h3>Anatomy of an Entity Tag</h3>
+
+<figure><img alt="Annotated entity tag schema showing ownership, tag values, metadata, and resource coordinates" decoding="async" height="1458" loading="lazy" src="{{ '/public/images/medium/cloud-agnostic-tagging-with-spinnaker/entity-tag-schema.png' | relative_url }}" width="1024"/><figcaption>Example Server Group Entity Tags</figcaption></figure>
+
+<h2>Entity Tags as a Building Block</h2>
+
+<p>The following features have been built on top of <em>Entity Tags</em>.</p>
+
+<figure><img alt="The Provenance panel shows which deployment pipeline created a server group" decoding="async" height="750" loading="lazy" src="{{ '/public/images/medium/cloud-agnostic-tagging-with-spinnaker/server-group-provenance.png' | relative_url }}" width="760"/><figcaption>Server Group Provenance</figcaption></figure>
+
+<h3>Server Group Provenance</h3>
+
+<p>Spinnaker automatically tags all created server groups with provenance metadata.</p>
+
+<p>This metadata includes:</p>
+
+<ul><li>Pipeline / Task ID</li><li>Application Name</li><li>User (<em>requires authentication</em>)</li><li>Description (<em>if provided</em>)</li></ul>
+
+<figure><img alt="The server group actions menu includes Add notice and Add alert" decoding="async" height="770" loading="lazy" src="{{ '/public/images/medium/cloud-agnostic-tagging-with-spinnaker/server-group-notices.png' | relative_url }}" width="876"/><figcaption>Server Group Notices and Alerts</figcaption></figure>
+
+<h3>Notices and Alerts</h3>
+
+<p>A user can add multiple notices or alerts to any Server Group, Cluster (<em>single region or all regions</em>), Load Balancer or Security Group.</p>
+
+<p>These descriptive messages are contextually displayed (<em>see below for an example</em>) throughout the UI.</p>
+
+<figure><img alt="A warning beside the server group displays a migration notice" decoding="async" height="1388" loading="lazy" src="{{ '/public/images/medium/cloud-agnostic-tagging-with-spinnaker/server-group-deprecation.png' | relative_url }}" width="954"/><figcaption>Server Group Deprecation Alerts</figcaption></figure>
+
+<h3>Deprecation Warnings</h3>
+
+<p>At Netflix we have a service called Astrid that identifies server groups using a deprecated library or configuration.</p>
+
+<p>Historically email campaigns have been used to notify and encourage application owners to make necessary updates.</p>
+
+<p>With Entity Tags, Astrid is also able to supplement these email campaigns with contextualized alerts in Spinnaker.</p>
+
+<h2>Gotchas</h2>
+
+<h3>Elasticsearch Dependency</h3>
+
+<p>For smaller cloud footprints, it is possible that all necessary operations could be done in-memory within Front50. This is not something we have investigated but I suspect with a bit of development effort it would work.</p>
+
+<p>This would alleviate the need for Elasticsearch.</p>
+
+<h3>Tag Lifecycles</h3>
+
+<p>We have lifecycle support (<em>ie. ensuring the tag is removed when it’s associated resource is destroyed</em>) for entity tags attached to server groups.</p>
+
+<p>Given that tags can be attached to <em>anything</em>, we will eventually need a more comprehensive strategy.</p>
+
+<h3>Native Tags vs. Entity Tags</h3>
+
+<p>Entity Tags are <em>completely </em>independent from any tags stored by the underlying cloud provider.</p>
+
+<p>At some point in the future we <em>may</em> support a write-through model in which sets of tags could also be written to an underlying cloud provider (<em>ie. an Entity Tag attached to a Server Group could be stored on the underlying AWS Autoscaling Group</em>).</p>
+
+<p>Doing so would allow a user to take advantage of a cloud providers ability to propagate tags (<em>ie.</em> <em>from an AWS Autoscaling Group to launched instances</em>) while still using the common Entity Tags API for management.</p>
+
+<h3>UI</h3>
+
+<p>Support for Entity Tags in the UI is available as part of the <strong>Notices and Alerts</strong> and <strong>Server Group Provenance</strong> features described above.</p>
+
+<p>We have API support for filtering and querying by Entity Tags but have not yet exposed this in the UI.</p>
+
+<h2>Getting Involved</h2>
+
+<p>We are actively evolving and extending Entity Tags as feature requests and feedback comes in from stakeholders at Netflix.</p>
+
+<p>At this point, we would love for members of the broader Spinnaker community to give it a whirl.</p>
+
+<p>If you already have Spinnaker deployed and are interested in enabling Entity Tags, see the <a href="http://www.spinnaker.io/docs/general-purpose-tags">documentation</a>.</p>
+
+<p>Are you a developer with ideas on possible use cases, feel free to reach out to us on <a href="http://join.spinnaker.io">Slack</a> or <a href="http://www.twitter.com/spinnakerio">Twitter</a>.</p>

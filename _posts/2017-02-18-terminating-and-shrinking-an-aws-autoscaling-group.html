@@ -1,0 +1,42 @@
+---
+title: "An efficient way to terminate and shrink an Autoscaling Group (AWS)"
+layout: "post"
+date: "2017-02-18 07:03:11 +0000"
+permalink: "/2017/02/terminating-and-shrinking-an-aws-autoscaling-group/"
+source_url: "https://blog.spinnaker.io/an-efficient-way-to-terminate-and-shrink-an-autoscaling-group-aws-505afbee81e9"
+hidden: true
+---
+
+<p>The following pattern is suitable for scenarios where you would like to terminate <strong>more than one</strong> instance in an autoscaling group (ASG) with a matching decrement to desired capacity.</p>
+
+<p>While the AWS SDK does support terminating a <strong>single</strong> instance in an ASG with a capacity adjustment, it offers nothing when it comes to multiple instance terminations.</p>
+
+<p><a href="https://docs.aws.amazon.com/cli/latest/reference/autoscaling/terminate-instance-in-auto-scaling-group.html">terminate-instance-in-auto-scaling-group - AWS CLI 1.11.51 Command Reference</a></p>
+
+<p>It’s worth noting that the autoscaler will behave inconsistently should you attempt to call terminate-instance-in-auto-scaling-group in parallel.</p>
+
+<p><strong>This should be avoided.</strong></p>
+
+<h2>The Pattern</h2>
+
+<h3><a href="http://docs.aws.amazon.com/cli/latest/reference/ec2/create-tags.html">Tag</a> the instances pending termination</h3>
+
+<ul><li>A tag to denote the ASG name that the instance is currently associated with (spinnaker:Detached).</li><li>A tag to denote that the instance is pending termination (spinnaker:PendingTermination).</li></ul>
+
+<h3><a href="http://docs.aws.amazon.com/cli/latest/reference/autoscaling/detach-instances.html">Detach</a> the instances from the autoscaling group</h3>
+
+<p>The AWS SDK supports detaching multiple instances from an ASG with an equivalent decrease in desired capacity.</p>
+
+<p>At this point you have a correctly sized ASG that <strong>does not contain</strong> the instances pending termination.</p>
+
+<h3><a href="http://docs.aws.amazon.com/cli/latest/reference/ec2/terminate-instances.html"><strong>Terminate</strong></a><strong> instances</strong></h3>
+
+<p>Terminate all instances with the spinnaker:PendingTermination tag.</p>
+
+<p>For safety (<em>and because things can go wrong</em>) I would suggest having a periodic background process that looks for any tagged instance and terminates if it is not associated with an ASG.</p>
+
+<h2>Conclusion</h2>
+
+<p>This pattern is implemented with Spinnaker (<em>see </em><a href="https://github.com/spinnaker/clouddriver/blob/master/clouddriver-aws/src/main/groovy/com/netflix/spinnaker/clouddriver/aws/deploy/ops/DetachInstancesAtomicOperation.groovy"><em>DetachInstancesAtomicOperation</em></a>) and has been successfully used by a number of our users.</p>
+
+<p>It’s particularly relevant to teams that have long running jobs and need additional control over how their ASGs should scale down.</p>

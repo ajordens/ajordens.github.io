@@ -1,15 +1,31 @@
-<!DOCTYPE html>
-<html lang="en-us">
+<!doctype html>
+<html lang="en">
+{% include head.html %}
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="site-header shell">
+    <a class="wordmark" href="{{ '/' | relative_url }}">
+      <span class="brand-square" aria-hidden="true"></span>
+      {{ site.title | escape }}
+    </a>
+    <nav aria-label="Main navigation">
+      <a href="{{ '/' | relative_url }}"{% if page.url == '/' %} aria-current="page"{% endif %}>Home</a>
+      <a href="{{ '/writing/' | relative_url }}"{% if page.url == '/writing/' %} aria-current="page"{% endif %}>Writing</a>
+    </nav>
+  </header>
 
-  {% include head.html %}
+  <main class="shell" id="main" tabindex="-1">
+    {{ content }}
+  </main>
 
-  <body>
-
-    {% include sidebar.html %}
-
-    <div class="content container">
-      {{ content }}
-    </div>
-
-  </body>
+  <footer class="site-footer shell">
+    <span>{{ site.title | escape }}</span>
+    <ul aria-label="Profiles and feed">
+      <li><a href="{{ site.author.github }}">GitHub</a></li>
+      <li><a href="{{ site.author.linkedin }}">LinkedIn</a></li>
+      <li><a href="{{ site.author.medium }}">Medium</a></li>
+      <li><a href="{{ '/atom.xml' | relative_url }}">Atom feed</a></li>
+    </ul>
+  </footer>
+</body>
 </html>

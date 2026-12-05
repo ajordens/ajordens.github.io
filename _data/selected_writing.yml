@@ -1,0 +1,8 @@
+- url: /2021/05/evolving-netflix-spinnaker-distribution/
+  summary: How Netflix changed the way it builds, ships, and operates Spinnaker.
+- url: /2016/09/scaling-spinnaker-at-netflix-part-1/
+  summary: The first of three posts on running a continuous delivery platform at Netflix.
+- url: /2017/03/cloud-agnostic-tagging-with-spinnaker/
+  summary: Giving cloud resources a common tagging and search interface.
+- url: /2013/04/code-ownership-vs-technical-debt/
+  summary: How ownership shapes the technical debt a team takes on.

@@ -9,5 +9,5 @@ categories:
 <!--?xml version="1.0" encoding="UTF-8" standalone="no"?-->
 
 <span>
-  As of 2017 this blog has moved to <a href="http://www.medium.com/@ajordens/latest">Medium</a>.
+  As of 2017 this blog has moved to <a href="https://medium.com/@ajordens">Medium</a>.
 </span>

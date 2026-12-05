@@ -1,0 +1,34 @@
+---
+layout: default
+title: Writing archive
+permalink: /writing/
+description: Browse Adam Jordens’s writing by year, including articles originally published on Medium.
+---
+
+{% assign years = site.posts | group_by_exp: 'post', "post.date | date: '%Y'" %}
+<header class="page-heading">
+  <p class="eyebrow">{{ site.posts.size }} posts · {{ years.last.name }}–{{ years.first.name }}</p>
+  <h1>{{ page.title }}</h1>
+  <p class="intro">Notes on software, teams, and continuous delivery, including articles originally published on Medium.</p>
+</header>
+
+<nav class="year-nav" aria-labelledby="jump-to-year">
+  <h2 class="eyebrow" id="jump-to-year">Jump to year</h2>
+  <ul>
+    {% for year in years %}<li><a href="#year-{{ year.name }}">{{ year.name }}</a></li>{% endfor %}
+  </ul>
+</nav>
+
+{% for year in years %}
+  <section class="archive-year" aria-labelledby="year-{{ year.name }}">
+    <h2 id="year-{{ year.name }}">{{ year.name }}</h2>
+    <ul class="writing-list">
+      {% for post in year.items %}
+        <li class="writing-row">
+          <time class="eyebrow" datetime="{{ post.date | date_to_xmlschema }}">{{ post.date | date: '%b %-d' }}</time>
+          <a href="{{ post.url | relative_url }}">{{ post.title | escape_once }}</a>
+        </li>
+      {% endfor %}
+    </ul>
+  </section>
+{% endfor %}

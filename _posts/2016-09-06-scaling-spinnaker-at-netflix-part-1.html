@@ -1,0 +1,78 @@
+---
+title: "Scaling Spinnaker at Netflix — The Basics"
+layout: "post"
+date: "2016-09-06 15:26:07 +0000"
+permalink: "/2016/09/scaling-spinnaker-at-netflix-part-1/"
+source_url: "https://blog.spinnaker.io/scaling-spinnaker-at-netflix-part-1-8a5ae51ee6de"
+hidden: true
+---
+
+<h2>The Backstory</h2>
+
+<p><a href="http://www.spinnaker.io">Spinnaker</a> is the continuous delivery platform we’ve been building (<strong><em>and operating</em></strong>) over the past 2 years at Netflix. It represents many years of our team’s collective experiences delivering software at scale and has quickly grown from dozens of deployments per day to the <strong><em>3000+</em></strong> we regularly see now.</p>
+
+<p>In partnership with Google, we open sourced Spinnaker in November of 2015 and now have first-class support for AWS, GCP and Kubernetes. Azure, Open Stack and Cloud Foundry is under active development by Microsoft and community members.</p>
+
+<p>For much of 2016, our team has been adding support for <a href="http://www.slideshare.net/aspyker/netflix-and-containers-titus">Titus</a>, the internal Netflix container cloud.</p>
+
+<p>This post will detail how we scale and operate Spinnaker within Netflix.</p>
+
+<h2>Terminology</h2>
+
+<p><strong><em>Cluster</em></strong> : One or more server groups (<a href="https://aws.amazon.com/autoscaling/">or ASGs if you speak AWS</a>). For the purpose of Spinnaker, you can assume that a <em>Cluster </em>may contain more than one ASG but that only one would be active at any given time.</p>
+
+<p><strong><em>Service </em></strong>: A microservice.</p>
+
+<h3>Spinnaker Microservices</h3>
+
+<p><em>What follows is a simplistic overview of each Spinnaker service.</em></p>
+
+<ul><li><strong><em>Deck</em></strong> is a static AngularJS-based UI.</li><li><strong><em>Gate</em></strong> exposes APIs for all external consumers of Spinnaker (<em>including deck</em>). It is the <strong><em>front door</em></strong> to Spinnaker.</li><li><strong><em>Cloud Driver</em></strong> integrates with each cloud provider (<em>AWS, GCP, Azure, etc.</em>). It is responsible for all cloud provider-specific read and write operations.</li><li><strong><em>Orca</em></strong> handles pipeline and task orchestration (<em>ie. starting a cloud driver operation and waiting until it completes</em>).</li><li><strong><em>Rosco</em></strong> is a <a href="https://www.packer.io/">packer</a>-based bakery. We believe in immutable infrastructure and <em>rosco</em> provides a means to take a Debian or Red Hat package and turn it into an Amazon Machine Image. Don’t worry, it also supports Google Compute Engine and Azure images.</li><li><strong><em>Front50</em></strong> stores all application, pipeline and notification metadata.</li><li><strong><em>Igor</em></strong> facilitates the use of Jenkins in Spinnaker pipelines (<em>a pipeline can be triggered by a Jenkins job or invoke a Jenkins job</em>).</li><li><strong><em>Echo</em></strong> provides Spinnaker’s notification support, including integrations with Slack, Hipchat, SMS (<em>via Twilio</em>) and Email.</li></ul>
+
+<h2>Overview</h2>
+
+<figure><img alt="Architecture diagram showing Spinnaker microservices deployed as separate clusters behind a shared entry point" decoding="async" height="1008" loading="lazy" src="{{ '/public/images/medium/scaling-spinnaker-at-netflix-part-1/spinnaker-architecture.png' | relative_url }}" width="1024"/></figure>
+
+<p>Like all Netflix services, we run Spinnaker in AWS with a few common operating patterns:</p>
+
+<ul><li>Every Spinnaker service (<em>ie. deck, gate, orca, etc.</em>) run in their own cluster.</li><li>Every Spinnaker service emits operational metrics to <a href="https://github.com/Netflix/atlas">Atlas</a>. We dashboard and alert off these metrics.</li><li>Every Spinnaker service emits logs to an Elastic Search + Logstash + Kibana (<em>ELK</em>) stack.</li><li>Every internal service (<em>ie. everything but deck and gate</em>) uses mutual TLS (mTLS) and an internal certificate authority that our team manages via <a href="https://github.com/Netflix/lemur">Lemur</a>. We <strong>do not</strong> allow external traffic to internal services. All api calls must route through <em>gate</em>.</li><li>Every external service (ie. <em>gate</em>) supports either mTLS or SSO with the existing Netflix provider. For what it’s worth, <em>deck</em> is a static javascript UI with no real authentication requirements.</li><li>If a service has a data store dependency, it will have it’s <strong>own</strong> datastore. We <strong>do not</strong> share data stores across services.</li></ul>
+
+<p>At Netflix, Spinnaker manages multiple accounts and uses the standard AWS assume role capabilities to index and perform operations across accounts.</p>
+
+<h2>Why Cluster per Service?</h2>
+
+<p>Short answer: it allows us to maintain a rapid release cadence.</p>
+
+<p>Longer answer: we consider Spinnaker to be the sum of all its services, each of which is independently supported and improved at a relatively rapid pace.</p>
+
+<p>We aim to have any merged commit make it to a staging environment in less then 20 minutes. In the absence of failure, we will promote that individual service to production.</p>
+
+<p>For resiliency, we run at least two instances of each service in different availability zones.</p>
+
+<p>For performance, we may run more than two instances of a particular service. Specifically, we run 3 <em>orca</em> instances and at least 6 <em>cloud driver </em>instances<em> </em>split across primary and <strong>read replicas</strong>. Yes, that’s right, our read requests are sufficiently high that we decided to point <em>gate</em> at a read-only <em>cloud driver</em> cluster.</p>
+
+<p>Lastly, in the event of failure we appreciate the ability to quickly scale our services up (<em>or down</em>).</p>
+
+<h2>Backwards Compatibility</h2>
+
+<p>While not perfect, our approach to backwards compatibility is both simple and pragmatic. Adequate unit tests are presupposed.</p>
+
+<p>With many dozens of internal Spinnaker integrations, we take great care to avoid <strong><em>breaking</em></strong> API changes. Most of the time these changes are caught when reviewing a PR.</p>
+
+<p>We have two sets of integration tests running 24/7:</p>
+
+<ul><li>A Jenkins job makes a series of API calls against <em>gate</em> and verifies that the results are expected (<em>ie. a security group or server group is created / updated / deleted</em>).</li><li>A series of Spinnaker pipelines are executed to verify standard behaviors (<em>ie. Bake and Deploy, Canary, etc.</em>). These pipelines are run in both our staging and production environments.</li></ul>
+
+<p>This has largely kept the ship afloat for the past two years and well over 250,000 deploys.</p>
+
+<p>In the event of undetected failure, we simply roll back the offending service (<em>blue/green deployments are the norm</em>) and roll forward when a fix is ready!</p>
+
+<h2>There you have it!</h2>
+
+<p>Although not mentioned previously, it goes without saying that we deploy Spinnaker with Spinnaker and have done so ever since the earliest days of the project.</p>
+
+<p><a href="{{ '/2016/09/scaling-spinnaker-at-netflix-metrics/' | relative_url }}"><strong>Part 2</strong></a> of this series details how we use metrics and alerts to operate and support Spinnaker in production.</p>
+
+<p>If you’d like to know more about the project:</p>
+
+<ul><li>Join us on <a href="http://join.spinnaker.io">Slack</a></li><li>Follow us on <a href="http://twitter.com/spinnakerio">Twitter</a></li><li>Visit our <a href="http://spinnaker.io">project page</a></li><li>Browse our <a href="http://github.com/spinnaker">code</a></li></ul>
