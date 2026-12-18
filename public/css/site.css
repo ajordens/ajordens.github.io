@@ -1,13 +1,13 @@
 :root {
   color-scheme: light dark;
-  --paper: #f8f7f2;
-  --ink: #222923;
-  --muted: #515d54;
-  --accent: #235b48;
+  --paper: #f5f7fa;
+  --ink: #232a33;
+  --muted: #505d6b;
+  --accent: #315a80;
   --on-accent: #fff;
-  --line: #cbd3c9;
-  --panel: #edf1e9;
-  --motif-paper: #e4ede2;
+  --line: #cbd4df;
+  --panel: #ecf1f6;
+  --motif-paper: #e3ecf5;
   --code-literal: #88402c;
   --sans: system-ui, sans-serif;
   --serif: Charter, 'Bitstream Charter', Georgia, serif;
@@ -16,14 +16,14 @@
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --paper: #171e1a;
-    --ink: #edf1e9;
-    --muted: #b8c5b9;
-    --accent: #a4d6b9;
-    --on-accent: #17271e;
-    --line: #45564a;
-    --panel: #232f27;
-    --motif-paper: #233e30;
+    --paper: #181e26;
+    --ink: #ebeff5;
+    --muted: #b7c3d1;
+    --accent: #a6c8e8;
+    --on-accent: #192838;
+    --line: #465568;
+    --panel: #242e3a;
+    --motif-paper: #27394b;
     --code-literal: #f0af98;
   }
 }
