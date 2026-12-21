@@ -8,17 +8,15 @@ categories:
 ---
 Go get that side project!
 
-Honestly, the novelty of it is less important than the opportunity to get deep into something interesting.
+It doesn’t have to be novel. The point is getting to go deeper into something you find interesting.
 
-Earlier in my career, side projects were how I felt like I was getting ahead. When someone else is paying you, there’s only so much you can explore within the confines of that role, team expectations/norms and (even) working hours. It’s tough. More often than not, you may only be expected to invest enough time to understand a particular technology or domain to sufficiently get the job done.
+Earlier in my career, I saw side projects as a way to get ahead. These days, I’m more interested in the room they give me to explore. At work, and for better or worse, there can be a motivation to learn just enough about a technology or a domain to get the job done. I usually want to go a little deeper than that.
 
-I usually wanted to go a little deeper than the job called for. Side projects gave me room to keep digging without having to know where it would lead or when it ends.
+A side project lets me keep digging without knowing where I’ll end up or how long I’ll spend on it.
 
 Years ago, I signed up for Apple’s daily App Store feed just to see what I could learn from the data. I wound up spending the better part of a year building an analytics and recommendation platform around it.
 
-It never materialized into anything of commercial substance. In all honesty, I don't look for that sort of outcome. I just want to have fun and feel like I’ve learned something. Plus, they can be fun to talk about with others.
-
-That’s me, though.
+It never became a business. That’s not what I look for in a side project. I want to have fun, learn something and perhaps come away with talking points for future conversations. The App Store example helped make connections with folks I still consider friends today; not a monetary outcome but strengthening your network is also important.
 
 ## What am I taking for granted?
 
@@ -38,7 +36,7 @@ I’m particularly interested in which of my own engineering habits make sense i
 
 ## Getting my hands dirty
 
-Going into the holiday break, I picked up a Mac Studio. I’d gotten into the habit of walking into my home office and doing "work work" without even thinking about it. I wanted a separate machine I could just mess around on.
+Going into the holiday break, I picked up a Mac Studio. I’d gotten into the habit of walking into my home office and doing "work work" without even thinking about it. I wanted separate hardware I could just mess around on.
 
 I’ve always been big on optimizing my own personal workflows. Perhaps that’s why I’ve spent the last decade focused on building in the CI/CD and productivity spaces.
 
@@ -50,6 +48,6 @@ Earlier in my career, the motivation was largely about getting ahead. These days
 
 So here’s my advice, as much to myself as to anyone else: build that software factory. Build an app for your kid or your family. Spend an unreasonable amount of time solving a problem someone else has already solved.
 
-If you don’t have a side quest in mind, [John Crickett’s Coding Challenges](https://www.linkedin.com/newsletters/7040206098607308801/) is a good place to borrow one. Try writing your own `wc` or building a tiny shell. You don’t have to write every line yourself, either. Let AI help with the code, but make sure you can explain how the pieces fit together and why you built it that way.
+If you don’t have a side quest in mind, [John Crickett’s Coding Challenges](https://www.linkedin.com/newsletters/7040206098607308801/) is a good place to borrow one. You don’t have to write every line yourself. Let AI help with the code, but don’t skip the part where you figure out how it works and why you’d build it that way.
 
 Most importantly, do something for fun and not necessarily for profit.
