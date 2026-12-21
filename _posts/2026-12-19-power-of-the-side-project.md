@@ -14,7 +14,7 @@ Earlier in my career, I saw side projects as a way to get ahead. These days, I�
 
 A side project lets me keep digging without knowing where I’ll end up or how long I’ll spend on it.
 
-Years ago, I signed up for Apple’s daily App Store feed just to see what I could learn from the data. I wound up spending the better part of a year building an analytics and recommendation platform around it.
+Years ago, I signed up for Apple’s daily App Store feed just to see what I could learn from the data. I wound up spending the better part of a year building [Appiity]({{ '/2011/08/understanding-the-app-store/' | relative_url }}), an analytics and recommendation platform that tracked how apps moved up and down the charts.
 
 It never became a business. That’s not what I look for in a side project. I want to have fun, learn something and perhaps come away with talking points for future conversations. The App Store example helped make connections with folks I still consider friends today; not a monetary outcome but strengthening your network is also important.
 
